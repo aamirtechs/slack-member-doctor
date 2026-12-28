@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slack Member Doctor - AamirTechs</title>
+<style>
+:root{--navy:#0b1f3a;--gold:#d4a72c;--bg:#f6f8fb;--ink:#1c2733;--muted:#5b6b7c;--line:#d9e1ea}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:28px 20px;border-bottom:4px solid var(--gold)}
+header .wrap{max-width:880px;margin:0 auto}
+header h1{margin:0 0 6px;font-size:1.6rem}
+header p{margin:0;color:#c8d4e4}
+main{max-width:880px;margin:24px auto;padding:0 20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(11,31,58,.08)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.card>label:first-child{margin-top:0}
+textarea{width:100%;min-height:180px;padding:10px;border:1px solid var(--line);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
+input[type=text],input[type=number],select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:.95rem;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:4px}
+.grid label{margin:0 0 6px}
+.checks{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px}
+.checks label{margin:0;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:.95rem;cursor:pointer}
+button.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+button.gold{background:var(--gold);color:#0b1f3a;font-weight:600}
+pre{background:#0b1f3a;color:#eef3f9;border-radius:8px;padding:16px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;min-height:60px;font-size:.85rem}
+footer{max-width:880px;margin:0 auto 32px;padding:0 20px;color:var(--muted);font-size:.9rem}
+footer a{color:var(--navy)}
+.hint{color:var(--muted);font-size:.85rem;margin-top:6px;font-weight:400}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Slack Member Doctor</h1><p>Audit a Slack member CSV export offline: deactivated members still billable, inactive paid seats with a saving estimate, stale guests, external accounts, duplicate emails, and bots with admin roles. No API token, no network.</p></div></header>
+<main><div class="card">
+<label for="file">Input CSV file</label>
+<input type="file" id="file" accept=".csv,text/csv">
+<label for="input">Or paste or drop the Slack member CSV export</label>
+<textarea id="input" spellcheck="false" placeholder="Paste a Slack member CSV export here, drop a CSV file on this box, or load the sample."></textarea>
+<label>Options</label>
+<div class="grid">
+<div><label for="opt-format">Output <span class="hint">(--format)</span></label><select id="opt-format"><option value="text">Text</option><option value="json">JSON</option><option value="csv">CSV</option></select></div>
+<div><label for="opt-as-of">As of <span class="hint">(--as-of)</span></label><input type="text" id="opt-as-of" placeholder="YYYY-MM-DD"></div>
+<div><label for="opt-inactive-days">Inactive days <span class="hint">(--inactive-days)</span></label><input type="text" id="opt-inactive-days" value="90"></div>
+<div><label for="opt-seat-cost">Seat cost <span class="hint">(--seat-cost)</span></label><input type="text" id="opt-seat-cost" placeholder="12.50"></div>
+<div><label for="opt-own-domain">Own domains <span class="hint">(--own-domain, comma separated)</span></label><input type="text" id="opt-own-domain" placeholder="example.com"></div>
+<div><label for="opt-fail-on">Fail on <span class="hint">(--fail-on)</span></label><select id="opt-fail-on"><option value="error">Error</option><option value="warning">Warning</option><option value="never">Never</option></select></div>
+<div><label for="opt-max">Max examples <span class="hint">(--max-examples)</span></label><input type="number" id="opt-max" step="1" value="5"></div>
+</div>
+<div class="checks">
+<label><input type="checkbox" id="opt-json"> JSON (--json)</label>
+<label><input type="checkbox" id="opt-check"> Check (--check)</label>
+<label><input type="checkbox" id="opt-strict"> Strict (--strict)</label>
+<label><input type="checkbox" id="opt-verbose"> Verbose (--verbose)</label>
+</div>
+<div class="row"><button class="gold" id="run" type="button">Run check</button><button class="alt" id="sample" type="button">Load sample</button><button class="alt" id="download" type="button">Download report</button><button class="alt" id="download-cleanup" type="button">Download cleanup list</button></div>
+<p class="hint">The report matches the CLI output exactly. In the CLI, --json is a shortcut for --format json, while --check, --strict and --fail-on only set the exit code, so they never change the printed report. An empty option field means the CLI default, and an empty as-of date means today. The sample loads with --as-of 2026-12-27, --own-domain example.com and --seat-cost 12.50 so its numbers match the README. The cleanup list button downloads the same CSV the CLI writes with --cleanup-out.</p>
+<label for="out">Report</label>
+<pre id="out">Your report will appear here.</pre>
+</div></main>
+<footer>
+<p>Built by AamirTechs. <a href="https://aamirtechs.github.io/">All tools</a> | <a href="https://github.com/aamirtechs/slack-member-doctor">Source</a></p>
+<p>Privacy: this tool runs 100% in your browser, nothing is uploaded.</p>
+</footer>
+<script id="core">
+// Pure logic port of slack_member_doctor.py. No DOM access
+// in this block.
+var PY_WS_CLASS = "\\t\\n\\v\\f\\r \\x1c-\\x1f\\x85\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+var PY_STRIP_RE = new RegExp("^[" + PY_WS_CLASS + "]+|[" + PY_WS_CLASS + "]+$", "g");
+var PY_WS_RUN_RE = new RegExp("[" + PY_WS_CLASS + "]+", "g");
+function pyStrip(s) { return String(s).replace(PY_STRIP_RE, ""); }
+function pySplitWs(s) {
+  return String(s).split(PY_WS_RUN_RE).filter(function (p) { return p !== ""; });
+}
+function cpLen(s) { return Array.from(String(s)).length; }
+function cpSlice(s, n) { return Array.from(String(s)).slice(0, n).join(""); }
+function cmpPyStr(a, b) {
+  var aa = Array.from(String(a)), bb = Array.from(String(b));
+  var n = Math.min(aa.length, bb.length);
+  for (var i = 0; i < n; i++) {
+    var ca = aa[i].codePointAt(0), cb = bb[i].codePointAt(0);
+    if (ca !== cb) return ca < cb ? -1 : 1;
+  }
+  return aa.length === bb.length ? 0 : (aa.length < bb.length ? -1 : 1);
+}
+function padRightCp(s, width) {
+  s = String(s);
+  var missing = width - cpLen(s);
+  return missing > 0 ? s + " ".repeat(missing) : s;
+}
+function padLeftCp(s, width) {
+  s = String(s);
+  var missing = width - cpLen(s);
+  return missing > 0 ? " ".repeat(missing) + s : s;
+}
+var NON_PRINTABLE_RE = /[\p{C}\p{Z}]/u;
+function hexPad(cp, w) { var h = cp.toString(16); while (h.length < w) h = "0" + h; return h; }
+function pyRepr(s) {
+  s = String(s);
+  var quote = "'";
+  if (s.indexOf("'") >= 0 && s.indexOf('"') < 0) quote = '"';
+  var out = quote;
+  for (const ch of s) {
+    var cp = ch.codePointAt(0);
+    if (ch === quote || ch === "\\") out += "\\" + ch;
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (cp === 0x20 || !NON_PRINTABLE_RE.test(ch)) out += ch;
+    else if (cp < 0x100) out += "\\x" + hexPad(cp, 2);
+    else if (cp < 0x10000) out += "\\u" + hexPad(cp, 4);
+    else out += "\\U" + hexPad(cp, 8);
+  }
+  return out + quote;
+}
+function UsageError(message) { var e = new Error(message); e.isUsageError = true; return e; }
+function pyJsonEscape(s) {
+  var out = '"';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i), ch = s[i];
+    if (ch === '"') out += '\\"';
+    else if (ch === "\\") out += "\\\\";
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (ch === "\b") out += "\\b";
+    else if (ch === "\f") out += "\\f";
+    else if (c < 0x20 || c > 0x7e) {
+      var hex = c.toString(16);
+      while (hex.length < 4) hex = "0" + hex;
+      out += "\\u" + hex;
+    } else out += ch;
+  }
+  return out + '"';
+}
+function PyFloat(v) { return { __pyFloat: v }; }
+function pyFloatRepr(v) {
+  if (Number.isNaN(v)) return "nan";
+  if (v === Infinity) return "inf";
+  if (v === -Infinity) return "-inf";
+  if (v === 0) return Object.is(v, -0) ? "-0.0" : "0.0";
+  var sign = v < 0 ? "-" : "";
+  var expText = Math.abs(v).toExponential();
+  var ePos = expText.indexOf("e");
+  var mantissa = expText.slice(0, ePos);
+  var exp = parseInt(expText.slice(ePos + 1), 10);
+  var digits = mantissa.replace(".", "");
+  if (exp < -4 || exp >= 16) {
+    var mant = digits.charAt(0) +
+      (digits.length > 1 ? "." + digits.slice(1) : "");
+    var expDigits = String(Math.abs(exp));
+    if (expDigits.length < 2) expDigits = "0" + expDigits;
+    return sign + mant + "e" + (exp < 0 ? "-" : "+") + expDigits;
+  }
+  var intDigits = exp + 1;
+  if (intDigits <= 0)
+    return sign + "0." + "0".repeat(-intDigits) + digits;
+  if (digits.length <= intDigits)
+    return sign + digits + "0".repeat(intDigits - digits.length) + ".0";
+  return sign + digits.slice(0, intDigits) + "." + digits.slice(intDigits);
+}
+function pyJson(value, ind) {
+  var pad = " ".repeat(ind), pad2 = " ".repeat(ind + 2);
+  if (value === null || value === undefined) return "null";
+  if (value === true) return "true";
+  if (value === false) return "false";
+  if (typeof value === "object" && "__pyFloat" in value) {
+    var fv = value.__pyFloat;
+    if (Number.isNaN(fv)) return "NaN";
+    if (fv === Infinity) return "Infinity";
+    if (fv === -Infinity) return "-Infinity";
+    return pyFloatRepr(fv);
+  }
+  if (typeof value === "number" || typeof value === "bigint")
+    return String(value);
+  if (typeof value === "string") return pyJsonEscape(value);
+  if (Array.isArray(value)) {
+    if (!value.length) return "[]";
+    return "[\n" + value.map(function (item) {
+      return pad2 + pyJson(item, ind + 2);
+    }).join(",\n") + "\n" + pad + "]";
+  }
+  var keys = value instanceof Map ? Array.from(value.keys())
+                                  : Object.keys(value);
+  if (!keys.length) return "{}";
+  return "{\n" + keys.map(function (k) {
+    var v = value instanceof Map ? value.get(k) : value[k];
+    return pad2 + pyJsonEscape(k) + ": " + pyJson(v, ind + 2);
+  }).join(",\n") + "\n" + pad + "}";
+}
+
+// Datetimes keep their wall clock parts (what strftime and
+// .date() see) plus epochUs, the instant in microseconds,
+// so timezone offsets compare the way Python compares them.
+function daysFromCivil(y, m, d) {
+  var yy = m <= 2 ? y - 1 : y;
+  var era = Math.floor(yy / 400);
+  var yoe = yy - era * 400;
+  var mp = m > 2 ? m - 3 : m + 9;
+  var doy = Math.floor((153 * mp + 2) / 5) + d - 1;
+  var doe = yoe * 365 + Math.floor(yoe / 4) -
+    Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+function civilFromDays(z) {
+  var zz = z + 719468;
+  var era = Math.floor(zz / 146097);
+  var doe = zz - era * 146097;
+  var yoe = Math.floor((doe - Math.floor(doe / 1460) +
+    Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+  var y = yoe + era * 400;
+  var doy = doe - (365 * yoe + Math.floor(yoe / 4) -
+    Math.floor(yoe / 100));
+  var mp = Math.floor((5 * doy + 2) / 153);
+  var d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  var m = mp < 10 ? mp + 3 : mp - 9;
+  return [m <= 2 ? y + 1 : y, m, d];
+}
+function makeDateTime(y, mo, d, h, mi, s, us, offsetUs) {
+  h = h || 0; mi = mi || 0; s = s || 0; us = us || 0;
+  offsetUs = offsetUs || 0;
+  if (y < 1 || y > 9999 || mo < 1 || mo > 12 || d < 1)
+    return null;
+  var leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  var dim = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30,
+             31, 30, 31];
+  if (d > dim[mo - 1]) return null;
+  if (h > 23 || mi > 59 || s > 59 || us > 999999) return null;
+  var days = daysFromCivil(y, mo, d);
+  return { y: y, mo: mo, d: d, h: h, mi: mi, s: s, us: us,
+           offsetUs: offsetUs,
+           days: days,
+           epochUs: (BigInt(days * 86400 + h * 3600 +
+                     mi * 60 + s) * 1000000n +
+                     BigInt(us)) - BigInt(offsetUs) };
+}
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function padYear(y) {
+  var t = String(y);
+  while (t.length < 4) t = "0" + t;
+  return t;
+}
+function isoDay(dt) {
+  return padYear(dt.y) + "-" + pad2(dt.mo) + "-" + pad2(dt.d);
+}
+function fmtDayTime(dt) {
+  return isoDay(dt) + " " + pad2(dt.h) + ":" + pad2(dt.mi);
+}
+function diffDays(a, b) {
+  // Python timedelta.days floors toward negative infinity.
+  var diff = a.epochUs - b.epochUs;
+  var q = diff / 86400000000n;
+  if (diff % 86400000000n !== 0n && diff < 0n) q -= 1n;
+  return Number(q);
+}
+function isoCalendarDays(days) {
+  var dow = ((days + 3) % 7 + 7) % 7 + 1;
+  var thursday = days + (4 - dow);
+  var isoYear = civilFromDays(thursday)[0];
+  var jan1 = daysFromCivil(isoYear, 1, 1);
+  var week = Math.floor((thursday - jan1) / 7) + 1;
+  return [isoYear, week];
+}
+
+var MONTHS_SHORT = ["jan", "feb", "mar", "apr", "may", "jun",
+                    "jul", "aug", "sep", "oct", "nov", "dec"];
+var MONTHS_LONG = ["january", "february", "march", "april",
+                   "may", "june", "july", "august",
+                   "september", "october", "november",
+                   "december"];
+var TIMESTAMP_FORMATS = [
+  "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M",
+  "%Y-%m-%d", "%d/%b/%y %I:%M %p", "%d/%b/%Y %I:%M %p",
+  "%d/%b/%y %H:%M", "%d/%b/%Y %H:%M", "%d/%b/%y", "%d/%b/%Y",
+  "%d %b %Y %H:%M", "%d %b %Y", "%b %d %Y %I:%M %p",
+  "%b %d %Y %H:%M", "%b %d %Y", "%B %d %Y %I:%M %p",
+  "%B %d %Y", "%d %B %Y",
+  "%Y/%m/%d %H:%M", "%Y/%m/%d",
+  "%d/%m/%Y %H:%M", "%m/%d/%Y %H:%M", "%d/%m/%Y", "%m/%d/%Y",
+  "%d-%m-%Y", "%m-%d-%Y", "%d.%m.%Y", "%Y.%m.%d"
+];
+
+function parseIsoTime(rest) {
+  // Time part after the date separator, with an optional
+  // timezone offset. Returns null when it does not parse.
+  var m = /^(\d{2})(?::(\d{2})(?::(\d{2}))?|(\d{2})(\d{2})?)?(?:[.,](\d+))?(.*)$/
+    .exec(rest);
+  if (!m) return null;
+  var h = parseInt(m[1], 10);
+  var mi = m[2] !== undefined ? parseInt(m[2], 10)
+         : (m[4] !== undefined ? parseInt(m[4], 10) : 0);
+  var hasMinute = m[2] !== undefined || m[4] !== undefined;
+  var s = m[3] !== undefined ? parseInt(m[3], 10)
+        : (m[5] !== undefined ? parseInt(m[5], 10) : 0);
+  var hasSecond = m[3] !== undefined || m[5] !== undefined;
+  var us = 0;
+  if (m[6] !== undefined) {
+    var frac = m[6];
+    if (hasSecond) {
+      us = parseInt((frac + "000000").slice(0, 6), 10);
+    } else {
+      var unitUs = hasMinute ? 60000000 : 3600000000;
+      var extra = Math.floor(
+        parseInt(frac.slice(0, 9), 10) * unitUs /
+        Math.pow(10, Math.min(frac.length, 9)));
+      if (hasMinute) { s = Math.floor(extra / 1000000); us = extra % 1000000; }
+      else {
+        mi = Math.floor(extra / 60000000);
+        var rem = extra % 60000000;
+        s = Math.floor(rem / 1000000); us = rem % 1000000;
+      }
+    }
+  }
+  var tz = m[7];
+  var offsetUs = 0;
+  if (tz !== "") {
+    var tm = /^([+-])(\d{2})(?::(\d{2})(?::(\d{2})(?:[.,](\d+))?)?|(\d{2})(\d{2})?)?$/
+      .exec(tz);
+    if (!tm) return null;
+    var oh = parseInt(tm[2], 10);
+    var om = tm[3] !== undefined ? parseInt(tm[3], 10)
+           : (tm[6] !== undefined ? parseInt(tm[6], 10) : 0);
+    var os = tm[4] !== undefined ? parseInt(tm[4], 10)
+           : (tm[7] !== undefined ? parseInt(tm[7], 10) : 0);
+    var ous = tm[5] !== undefined
+      ? parseInt((tm[5] + "000000").slice(0, 6), 10) : 0;
+    var totalUs = ((oh * 3600 + om * 60 + os) * 1000000) + ous;
+    if (totalUs >= 86400000000) return null;
+    offsetUs = tm[1] === "-" ? -totalUs : totalUs;
+  }
+  return [h, mi, s, us, offsetUs];
+}
+
+function parseIsoDatetime(text) {
+  var m = /^(\d{4})-?W(\d{2})-?(\d)([\s\S]*)$/.exec(text);
+  if (m) {
+    var wy = parseInt(m[1], 10), week = parseInt(m[2], 10);
+    var wdow = parseInt(m[3], 10);
+    if (week < 1 || week > 53 || wdow < 1 || wdow > 7)
+      return null;
+    var jan4 = daysFromCivil(wy, 1, 4);
+    var jan4Dow = ((jan4 + 3) % 7 + 7) % 7;
+    var days = jan4 - jan4Dow + (week - 1) * 7 + (wdow - 1);
+    var cal = isoCalendarDays(days);
+    if (cal[0] !== wy || cal[1] !== week) return null;
+    var ymd = civilFromDays(days);
+    return finishIso(ymd[0], ymd[1], ymd[2], m[4]);
+  }
+  m = /^(\d{4})(?:-(\d{2})-(\d{2})|(\d{2})(\d{2}))([\s\S]*)$/
+    .exec(text);
+  if (!m) return null;
+  var y = parseInt(m[1], 10);
+  var mo = parseInt(m[2] !== undefined ? m[2] : m[4], 10);
+  var d = parseInt(m[3] !== undefined ? m[3] : m[5], 10);
+  return finishIso(y, mo, d, m[6]);
+}
+function finishIso(y, mo, d, rest) {
+  if (rest === "") return makeDateTime(y, mo, d, 0, 0, 0, 0, 0);
+  // Python fromisoformat accepts any single separator
+  // character between the date and the time.
+  var time = parseIsoTime(rest.slice(1));
+  if (time === null) return null;
+  return makeDateTime(y, mo, d, time[0], time[1], time[2],
+                      time[3], time[4]);
+}
+
+function strptimePattern(fmt) {
+  var pattern = "^", fields = [];
+  for (var i = 0; i < fmt.length; i++) {
+    var ch = fmt[i];
+    if (ch === "%" && i + 1 < fmt.length) {
+      var code = fmt[++i];
+      fields.push(code);
+      if (code === "Y") pattern += "(\\d{4})";
+      else if (code === "y") pattern += "(\\d{1,2})";
+      else if (code === "b") pattern += "(" + MONTHS_SHORT.join("|") + ")";
+      else if (code === "B") pattern += "(" + MONTHS_LONG.join("|") + ")";
+      else if (code === "p") pattern += "(am|pm)";
+      else pattern += "(\\d{1,2})";
+    } else if (ch === " ") {
+      pattern += "[" + PY_WS_CLASS + "]+";
+    } else {
+      pattern += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+  }
+  return [new RegExp(pattern + "$", "i"), fields];
+}
+var STRPTIME_PATTERNS = TIMESTAMP_FORMATS.map(strptimePattern);
+
+function tryStrptime(text) {
+  for (var i = 0; i < STRPTIME_PATTERNS.length; i++) {
+    var m = STRPTIME_PATTERNS[i][0].exec(text);
+    if (!m) continue;
+    var fields = STRPTIME_PATTERNS[i][1];
+    var y = 1900, mo = 1, d = 1, h = 0, mi = 0, s = 0;
+    var hour12 = null, ampm = null, valid = true;
+    for (var j = 0; j < fields.length; j++) {
+      var value = m[j + 1], code = fields[j];
+      if (code === "Y") y = parseInt(value, 10);
+      else if (code === "y") {
+        var yy = parseInt(value, 10);
+        y = yy <= 68 ? 2000 + yy : 1900 + yy;
+      } else if (code === "m") mo = parseInt(value, 10);
+      else if (code === "d") d = parseInt(value, 10);
+      else if (code === "b")
+        mo = MONTHS_SHORT.indexOf(value.toLowerCase()) + 1;
+      else if (code === "B")
+        mo = MONTHS_LONG.indexOf(value.toLowerCase()) + 1;
+      else if (code === "H") h = parseInt(value, 10);
+      else if (code === "I") hour12 = parseInt(value, 10);
+      else if (code === "M") mi = parseInt(value, 10);
+      else if (code === "S") s = parseInt(value, 10);
+      else if (code === "p") ampm = value.toLowerCase();
+    }
+    if (hour12 !== null) {
+      if (hour12 < 1 || hour12 > 12) valid = false;
+      else if (ampm === "pm") h = hour12 === 12 ? 12 : hour12 + 12;
+      else h = hour12 === 12 ? 0 : hour12;
+    }
+    if (!valid) continue;
+    var parsed = makeDateTime(y, mo, d, h, mi, s, 0, 0);
+    if (parsed !== null) return parsed;
+  }
+  return null;
+}
+
+function parseTimestamp(text) {
+  if (text === null || text === undefined) return null;
+  text = pyStrip(text);
+  if (!text) return null;
+  var candidate = pySplitWs(text.replace(/,/g, " ")).join(" ");
+  var isoCandidate = text;
+  if (/[Zz]$/.test(isoCandidate))
+    isoCandidate = isoCandidate.slice(0, -1) + "+00:00";
+  var parsed = parseIsoDatetime(isoCandidate);
+  if (parsed !== null) return parsed;
+  return tryStrptime(candidate);
+}
+
+var DIGIT_BLOCK_STARTS = [
+  0x0030, 0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6,
+  0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6,
+  0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20, 0x1040,
+  0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80,
+  0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620,
+  0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0,
+  0xFF10, 0x104A0, 0x10D30, 0x11066, 0x110F0,
+  0x11136, 0x111D0, 0x112F0, 0x11450, 0x114D0,
+  0x11650, 0x116C0, 0x11730, 0x118E0, 0x11950,
+  0x11C50, 0x11D50, 0x11DA0, 0x11F50, 0x16A60,
+  0x16AC0, 0x16B50, 0x1D7CE, 0x1D7D8, 0x1D7E2,
+  0x1D7EC, 0x1D7F6, 0x1E140, 0x1E2F0
+];
+function asciiDigits(text) {
+  var out = "";
+  for (const ch of text) {
+    var cp = ch.codePointAt(0), mapped = null;
+    for (var i = 0; i < DIGIT_BLOCK_STARTS.length; i++) {
+      var start = DIGIT_BLOCK_STARTS[i];
+      if (cp >= start && cp <= start + 9) {
+        mapped = String(cp - start);
+        break;
+      }
+    }
+    out += mapped === null ? ch : mapped;
+  }
+  return out;
+}
+function pyFloat(text) {
+  if (text === null || text === undefined) return null;
+  var value = asciiDigits(pyStrip(text));
+  var m = /^([+-]?)(inf(?:inity)?|nan)$/i.exec(value);
+  if (m) {
+    if (/nan/i.test(m[2])) return NaN;
+    return m[1] === "-" ? -Infinity : Infinity;
+  }
+  var digitPart = "\\d(?:_?\\d)*";
+  var pattern = new RegExp(
+    "^[+-]?(?:(?:" + digitPart + ")?\\.(?:" + digitPart +
+    ")|(?:" + digitPart + ")\\.?)(?:[eE][+-]?(?:" +
+    digitPart + "))?$");
+  if (!pattern.test(value)) return null;
+  return Number(value.replace(/_/g, ""));
+}
+
+var VERSION = "1.0.0";
+var DEFAULT_INACTIVE_DAYS = 90;
+var DEFAULT_MAX_EXAMPLES = 5;
+var NEVER_ACTIVE_DAYS = 30;
+var LONG_LIVED_GUEST_DAYS = 365;
+var OWNER_FLOOR = 3;
+var OWNER_SHARE = 0.10;
+var ADMIN_FLOOR = 5;
+var ADMIN_SHARE = 0.20;
+var SINGLE_OWNER_MIN_MEMBERS = 10;
+var FREE_MAIL_DOMAINS = ["gmail.com", "googlemail.com", "yahoo.com",
+  "yahoo.co.uk", "ymail.com", "hotmail.com", "hotmail.co.uk",
+  "outlook.com", "live.com", "msn.com", "icloud.com", "me.com",
+  "mac.com", "aol.com", "protonmail.com", "proton.me", "gmx.com",
+  "gmx.net", "mail.com", "yandex.com", "zoho.com", "fastmail.com",
+  "tutanota.com"];
+var TRUE_WORDS = ["true", "yes", "y", "1", "checked", "x",
+  "\u2713", "\u2714", "\u2611"];
+var FALSE_WORDS = ["false", "no", "n", "0", "unchecked", "\u2610"];
+var BILLABLE_TRUE = ["yes", "true", "1", "paid", "billable",
+  "billed", "active seat", "seat", "full", "pro", "business"];
+var BILLABLE_FALSE = ["no", "false", "0", "free", "unpaid",
+  "not billable", "non billable", "none", "-"];
+var EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+var FIELD_HEADERS = [
+  ["display_name", ["display name", "username", "user name",
+    "handle", "slack handle", "display"]],
+  ["real_name", ["real name", "full name", "member name", "name",
+    "member", "user", "person"]],
+  ["email", ["email", "email address", "e mail", "work email",
+    "user email", "member email"]],
+  ["account_type", ["account type", "type", "member type",
+    "user type", "account", "membership type", "membership"]],
+  ["role", ["role", "roles", "workspace role", "permission",
+    "permissions", "access level", "admin status"]],
+  ["status", ["status", "account status", "member status",
+    "user status", "state", "active status"]],
+  ["joined", ["joined", "join date", "date joined", "joined date",
+    "joined on", "created", "created at", "date created",
+    "account created", "member since", "joined workspace"]],
+  ["last_active", ["last active", "last activity",
+    "last active date", "last seen", "last login",
+    "last signed in", "most recent activity", "last message",
+    "active date"]],
+  ["messages", ["messages", "messages posted", "message count",
+    "total messages", "messages sent", "posts",
+    "number of messages"]],
+  ["billable", ["billable", "billing status", "billing", "seat",
+    "seat type", "paid", "is billable", "billable seat",
+    "plan seat", "license", "licence"]],
+  ["user_id", ["user id", "member id", "id", "slack id",
+    "account id", "user key"]],
+  ["is_bot", ["is bot", "bot", "is app", "app", "is integration"]],
+  ["is_guest", ["is guest", "guest", "is restricted",
+    "restricted"]],
+  ["is_admin", ["is admin", "admin"]],
+  ["is_owner", ["is owner", "owner", "is primary owner"]],
+  ["is_external", ["is external", "external", "is shared",
+    "shared channel"]]
+];
+var SKIPPED_BY_FIELD = [
+  ["email", "email checks (no Email column)"],
+  ["account_type", "account type checks (no Account Type column)"],
+  ["status", "status checks (no Status column)"],
+  ["joined", "join date checks (no Joined or Date Joined column)"],
+  ["last_active", "inactivity checks (no Last Active column)"],
+  ["messages", "never-active checks (no Messages Posted column)"],
+  ["billable", "billable seat checks (no Billable or Billing " +
+    "Status column; regular members are assumed paid)"],
+  ["user_id", "duplicate user id checks (no User ID column)"],
+  ["display_name", "missing display name checks (no Display " +
+    "Name column)"],
+  ["real_name", "missing real name checks (no Real Name or " +
+    "Name column)"]
+];
+var DEACTIVATED_WORDS = ["deactivated", "deleted", "disabled",
+  "suspended", "removed", "terminated", "archived"];
+var INVITED_WORDS = ["invited", "pending", "invite"];
+var ACTIVE_WORDS = ["active", "enabled", "current", "confirmed"];
+var KNOWN_TYPE_WORDS = ["owner", "admin", "member", "guest",
+  "bot", "app", "integration", "workflow", "external", "shared",
+  "regular", "full", "restricted", "connect", "primary",
+  "single channel", "multi channel", "multichannel",
+  "singlechannel"];
+
+function sortedStrs(arr) { return arr.slice().sort(cmpPyStr); }
+function normalizeHeader(name) {
+  var folded = pyStrip(name || "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ");
+  return pySplitWs(folded).join(" ");
+}
+function normalizeValue(text) {
+  var folded = pyStrip(text || "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ");
+  return pySplitWs(folded).join(" ");
+}
+function foldLabel(text) { return normalizeValue(text); }
+function isValidEmail(text) {
+  return EMAIL_RE.test(pyStrip(text || ""));
+}
+function emailDomain(text) {
+  text = pyStrip(text || "").toLowerCase();
+  if (text.indexOf("@") < 0) return "";
+  var domain = text.slice(text.lastIndexOf("@") + 1);
+  return pyStrip(domain).replace(/^\.+|\.+$/g, "");
+}
+function isFreeMail(text) {
+  return FREE_MAIL_DOMAINS.indexOf(emailDomain(text)) >= 0;
+}
+function normalizeDomain(text) {
+  var domain = pyStrip(text || "").toLowerCase();
+  domain = domain.replace(/^@+/, "");
+  if (domain.indexOf("://") >= 0)
+    domain = domain.split("://")[1];
+  domain = domain.split("/")[0];
+  if (domain.indexOf("www.") === 0) domain = domain.slice(4);
+  return domain.replace(/^\.+|\.+$/g, "");
+}
+function domainIsOwn(domain, ownDomains) {
+  domain = normalizeDomain(domain);
+  if (!domain) return false;
+  for (var i = 0; i < ownDomains.length; i++) {
+    var own = normalizeDomain(ownDomains[i]);
+    if (domain === own ||
+        domain.slice(-(own.length + 1)) === "." + own)
+      return true;
+  }
+  return false;
+}
+function parseBoolWord(text) {
+  var folded = foldLabel(text);
+  if (TRUE_WORDS.indexOf(folded) >= 0) return true;
+  if (FALSE_WORDS.indexOf(folded) >= 0) return false;
+  return null;
+}
+function parseBillable(text) {
+  var folded = foldLabel(text);
+  if (!folded) return null;
+  if (BILLABLE_TRUE.indexOf(folded) >= 0) return true;
+  if (BILLABLE_FALSE.indexOf(folded) >= 0) return false;
+  if (folded.indexOf("not billable") >= 0 ||
+      folded.indexOf("non billable") >= 0) return false;
+  if (folded.indexOf("billable") >= 0 ||
+      folded.indexOf("paid") >= 0) return true;
+  if (folded.indexOf("free") === 0) return false;
+  return null;
+}
+function parseCount(text) {
+  var cleaned = pyStrip(text || "");
+  if (!cleaned) return null;
+  if (/^[+-]?\p{Nd}+$/u.test(cleaned))
+    return BigInt(asciiDigits(cleaned));
+  if (/^[+-]?\p{Nd}{1,3}(,\p{Nd}{3})+$/u.test(cleaned))
+    return BigInt(asciiDigits(cleaned).replace(/,/g, ""));
+  return null;
+}
+function classifyStatus(text) {
+  var folded = foldLabel(text), i;
+  if (!folded) return "";
+  for (i = 0; i < DEACTIVATED_WORDS.length; i++)
+    if (folded.indexOf(DEACTIVATED_WORDS[i]) >= 0)
+      return "deactivated";
+  for (i = 0; i < INVITED_WORDS.length; i++)
+    if (folded.indexOf(INVITED_WORDS[i]) >= 0) return "invited";
+  if (folded.indexOf("inactive") >= 0) return "inactive";
+  for (i = 0; i < ACTIVE_WORDS.length; i++)
+    if (folded.indexOf(ACTIVE_WORDS[i]) >= 0) return "active";
+  return "unknown";
+}
+function anyWord(text, words) {
+  for (var i = 0; i < words.length; i++)
+    if (text.indexOf(words[i]) >= 0) return true;
+  return false;
+}
+function classifyMember(accountType, role, flags) {
+  var combined = foldLabel((accountType || "") + " " +
+                           (role || ""));
+  flags = flags || {};
+  var bot = !!flags.is_bot || anyWord(combined,
+    ["bot", "app", "integration", "workflow"]);
+  var guest = !!flags.is_guest ||
+    combined.indexOf("guest") >= 0 ||
+    combined.indexOf("restricted") >= 0;
+  var single = guest && combined.indexOf("single") >= 0;
+  var multi = guest && combined.indexOf("multi") >= 0;
+  var owner = !!flags.is_owner ||
+    combined.indexOf("owner") >= 0;
+  var admin = !!flags.is_admin || owner ||
+    combined.indexOf("admin") >= 0;
+  var external = !!flags.is_external || anyWord(combined,
+    ["external", "shared", "connect"]);
+  var member = !(bot || guest) &&
+    (combined.indexOf("member") >= 0 ||
+     combined.indexOf("regular") >= 0 ||
+     combined.indexOf("full") >= 0 || admin || owner ||
+     !combined);
+  return { owner: owner, admin: admin, guest: guest,
+    single_channel_guest: single,
+    multi_channel_guest: multi, bot: bot,
+    external: external, member: member };
+}
+function isKnownType(accountType, role) {
+  var label = foldLabel(accountType) || foldLabel(role);
+  if (!label) return false;
+  return anyWord(label, KNOWN_TYPE_WORDS);
+}
+
+// Exact Decimal money: value = sign * coeff * 10^exp.
+function parseDecimal(text) {
+  var t = pyStrip(text);
+  var m = /^([+-]?)(inf(?:inity)?|nan\d*)$/i.exec(t);
+  if (m) return { finite: false, sign: m[1] === "-" ? -1 : 1,
+                  coeff: 0n, exp: 0 };
+  m = /^([+-]?)(?:(\d(?:_?\d)*)(?:\.(\d(?:_?\d)*)?)?|\.(\d(?:_?\d)*))(?:[eE]([+-]?\d(?:_?\d)*))?$/
+    .exec(t);
+  if (!m) return null;
+  var intPart = (m[2] || "").replace(/_/g, "");
+  var fracPart = ((m[3] !== undefined ? m[3] : m[4]) || "")
+    .replace(/_/g, "");
+  var expPart = m[5] ? parseInt(m[5].replace(/_/g, ""), 10) : 0;
+  if (!isFinite(expPart) || Math.abs(expPart) > 1000000)
+    return null;
+  return { finite: true, sign: m[1] === "-" ? -1 : 1,
+           coeff: BigInt(intPart + fracPart || "0"),
+           exp: expPart - fracPart.length };
+}
+function formatMoney(dec, multiplier) {
+  // Python "%.2f" % Decimal converts through float first, so
+  // 7.135 prints 7.13. Mirror that: exact decimal product,
+  // then float, then round half even on the binary value.
+  var coeff = dec.coeff * BigInt(multiplier === undefined
+    ? 1 : multiplier);
+  var v = Number((dec.sign < 0 ? "-" : "") + coeff.toString() +
+    "e" + dec.exp);
+  return formatFloat2(v);
+}
+function formatFloat2(v) {
+  if (!isFinite(v)) return String(v);
+  var buf = new DataView(new ArrayBuffer(8));
+  buf.setFloat64(0, v);
+  var bits = buf.getBigUint64(0);
+  var sign = (bits >> 63n) !== 0n ? "-" : "";
+  var expBits = Number((bits >> 52n) & 0x7ffn);
+  var frac = bits & ((1n << 52n) - 1n);
+  var mantissa, exponent;
+  if (expBits === 0) { mantissa = frac; exponent = -1074; }
+  else { mantissa = frac | (1n << 52n);
+         exponent = expBits - 1075; }
+  // scaled = mantissa * 100 * 2^exponent, rounded half even.
+  var num = mantissa * 100n, scaled;
+  if (exponent >= 0) {
+    scaled = num << BigInt(exponent);
+  } else {
+    var shift = BigInt(-exponent);
+    var q = num >> shift;
+    var r = num - (q << shift);
+    var half = 1n << (shift - 1n);
+    if (r > half || (r === half && q % 2n === 1n)) q += 1n;
+    scaled = q;
+  }
+  var intPart = scaled / 100n, fracPart = scaled % 100n;
+  return sign + intPart.toString() + "." +
+    (fracPart < 10n ? "0" : "") + fracPart.toString();
+}
+function parseSeatCost(text) {
+  if (text === null || text === undefined) return null;
+  var cleaned = pyStrip(String(text)).replace(/^\$+/, "")
+    .replace(/,/g, "");
+  return parseDecimal(cleaned);
+}
+
+function defaultOpts() {
+  return { inactive_days: DEFAULT_INACTIVE_DAYS,
+    seat_cost: null, own_domains: [],
+    max_examples: DEFAULT_MAX_EXAMPLES, verbose: false };
+}
+function fieldColumns(header) {
+  var normalized = header.map(normalizeHeader);
+  var columns = {};
+  FIELD_HEADERS.forEach(function (pair) {
+    var indexes = [];
+    pair[1].forEach(function (spelling) {
+      normalized.forEach(function (name, index) {
+        if (name === spelling) indexes.push(index);
+      });
+    });
+    if (indexes.length)
+      columns[pair[0]] = Array.from(new Set(indexes))
+        .sort(function (a, b) { return a - b; });
+  });
+  return columns;
+}
+function parseCsvText(text, asOf, opts) {
+  var rows = parseCsvRows(text);
+  var findings = [], records = [];
+  if (!rows.length)
+    throw UsageError("<text> is empty, no header row found");
+  var header = rows[0].map(function (name) {
+    return pyStrip(name).replace(/^\ufeff+/, "");
+  });
+  if (!header.length ||
+      header.every(function (name) { return !name; }))
+    throw UsageError("<text> has no header row, so it does " +
+      "not look like a Slack member export");
+  var columns = fieldColumns(header);
+  var seenHeaders = {};
+  header.forEach(function (name, index) {
+    if (!name) {
+      findings.push({ record: "workspace",
+        code: "blank-column-name", severity: "warning",
+        message: "column " + (index + 1) + " has a blank name, " +
+          "so imports and scripts cannot address it by name",
+        line: null });
+      return;
+    }
+    var key = normalizeHeader(name);
+    if (key in seenHeaders) {
+      findings.push({ record: "workspace",
+        code: "duplicate-column-name", severity: "error",
+        message: "column name " + pyRepr(name) + " appears more " +
+          "than once (columns " + (seenHeaders[key] + 1) +
+          " and " + (index + 1) + "), so imports mapping by " +
+          "name will silently pick one", line: null });
+    } else seenHeaders[key] = index;
+  });
+  function cell(row, field) {
+    var indexes = columns[field] || [];
+    for (var i = 0; i < indexes.length; i++) {
+      var value = pyStrip(row[indexes[i]]);
+      if (value) return value;
+    }
+    return "";
+  }
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r], lineNumber = r + 1;
+    if (!row.length) continue;
+    if (row.length !== header.length) {
+      findings.push({ record: "row " + lineNumber,
+        code: "malformed-row", severity: "error",
+        message: "row has " + row.length + " fields but the " +
+          "header has " + header.length + ", so the row was " +
+          "skipped", line: lineNumber });
+      continue;
+    }
+    var displayName = cell(row, "display_name");
+    var realName = cell(row, "real_name");
+    var email = cell(row, "email");
+    var label = realName || displayName || email ||
+      ("row " + lineNumber);
+    var flags = {};
+    ["is_bot", "is_guest", "is_admin", "is_owner",
+     "is_external"].forEach(function (flag) {
+      flags[flag] = parseBoolWord(cell(row, flag)) === true;
+    });
+    var accountType = cell(row, "account_type");
+    var role = cell(row, "role");
+    var status = cell(row, "status");
+    var record = {
+      label: label, display_name: displayName,
+      real_name: realName, email: email,
+      account_type: accountType, role: role, status: status,
+      status_class: classifyStatus(status),
+      joined_raw: cell(row, "joined"),
+      last_active_raw: cell(row, "last_active"),
+      messages_raw: cell(row, "messages"),
+      billable_raw: cell(row, "billable"),
+      user_id: cell(row, "user_id"), flags: flags,
+      kind: classifyMember(accountType, role, flags),
+      headers: header, values: row, line: lineNumber,
+      cleanup_reasons: []
+    };
+    FIELD_HEADERS.forEach(function (pair) {
+      record["has_" + pair[0] + "_column"] = pair[0] in columns;
+    });
+    records.push(record);
+  }
+  return { records: records, findings: findings };
+}
+function isEmptyRecord(record) {
+  return record.values.every(function (v) {
+    return !pyStrip(v);
+  });
+}
+function paidState(record) {
+  if (record.has_billable_column)
+    return [parseBillable(record.billable_raw), false];
+  var kind = record.kind;
+  if (kind.bot || kind.single_channel_guest) return [false, true];
+  if (kind.guest && !kind.multi_channel_guest)
+    return [null, true];
+  return [true, true];
+}
+function variantFindings(add, label, fieldName, values) {
+  var byFolded = {};
+  values.forEach(function (value) {
+    if (value) {
+      var key = normalizeValue(value);
+      if (!byFolded[key]) byFolded[key] = new Set();
+      byFolded[key].add(value);
+    }
+  });
+  sortedStrs(Object.keys(byFolded)).forEach(function (folded) {
+    var spellings = sortedStrs(Array.from(byFolded[folded]));
+    if (spellings.length > 1)
+      add(label, fieldName + "-case-variants", "warning",
+        fieldName.replace(/-/g, " ") + " values " +
+        spellings.map(pyRepr).join(", ") + " differ only by " +
+        "case or punctuation, so filters and grouped reports " +
+        "split one value into several");
+  });
+}
+function audit(records, asOf, opts) {
+  var findings = [];
+  if (!records.length) return findings;
+  var columns = fieldColumns(records[0].headers);
+  var ownDomains = (opts.own_domains || [])
+    .map(normalizeDomain).filter(function (d) { return d; });
+  var inactiveDays = opts.inactive_days;
+  var seatCost = opts.seat_cost;
+  var skipped = [];
+  SKIPPED_BY_FIELD.forEach(function (pair) {
+    if (!(pair[0] in columns)) skipped.push(pair[1]);
+  });
+  if (!ownDomains.length)
+    skipped.push("external domain checks (no --own-domain given)");
+  if (seatCost === null || seatCost === undefined)
+    skipped.push("seat saving estimate (no --seat-cost given)");
+  records[0].skipped_checks = skipped;
+  records.forEach(function (record) {
+    record.cleanup_reasons = [];
+  });
+  function add(record, code, severity, message) {
+    if (typeof record === "object")
+      findings.push({ record: record.label, code: code,
+        severity: severity, message: message,
+        line: record.line });
+    else
+      findings.push({ record: record, code: code,
+        severity: severity, message: message, line: null });
+  }
+  function cleanup(record, reason) {
+    if (record.cleanup_reasons.indexOf(reason) < 0)
+      record.cleanup_reasons.push(reason);
+  }
+  var live = records.filter(function (r) {
+    return !isEmptyRecord(r);
+  });
+  records.forEach(function (record) {
+    if (isEmptyRecord(record))
+      add(record, "empty-member", "warning",
+        "row is blank in every column, a ghost member " +
+        "inflating the count");
+  });
+  var seenRows = {}, seenEmails = {}, seenIds = {};
+  var namesToEmails = {}, namesToRecords = {};
+  live.forEach(function (record) {
+    var rowKey = JSON.stringify(record.values.map(pyStrip));
+    if (rowKey in seenRows)
+      add(record, "duplicate-row", "error",
+        "row is identical in every column to line " +
+        seenRows[rowKey] + ", the classic double export or " +
+        "double import");
+    else seenRows[rowKey] = record.line;
+    var emailKey = pyStrip(record.email).toLowerCase();
+    if (emailKey) {
+      if (emailKey in seenEmails) {
+        add(record, "duplicate-email", "error",
+          "email " + record.email + " also appears on line " +
+          seenEmails[emailKey] + ", so one person holds two " +
+          "accounts or two people share one address");
+        cleanup(record, "duplicate email");
+      } else seenEmails[emailKey] = record.line;
+    }
+    var userId = pyStrip(record.user_id);
+    if (userId) {
+      if (userId in seenIds)
+        add(record, "duplicate-user-id", "error",
+          "user id " + userId + " also appears on line " +
+          seenIds[userId] + ", so a sync keyed on the id " +
+          "merges the two rows into one");
+      else seenIds[userId] = record.line;
+    }
+    var name = record.real_name || record.display_name;
+    var nameKey = normalizeValue(name);
+    if (nameKey && emailKey) {
+      if (!namesToEmails[nameKey]) {
+        namesToEmails[nameKey] = new Set();
+        namesToRecords[nameKey] = [];
+      }
+      namesToEmails[nameKey].add(emailKey);
+      namesToRecords[nameKey].push(record);
+    }
+  });
+  sortedStrs(Object.keys(namesToEmails)).forEach(function (k) {
+    var emails = namesToEmails[k];
+    if (emails.size > 1) {
+      var group = namesToRecords[k];
+      add(group[0], "duplicate-name", "warning",
+        "name " + pyRepr(group[0].real_name ||
+          group[0].display_name) + " appears with " +
+        emails.size + " different emails (" +
+        sortedStrs(Array.from(emails)).join(", ") +
+        "), so mentions and search cannot tell the accounts " +
+        "apart");
+    }
+  });
+  var humanOwners = 0, humanAdmins = 0;
+  live.forEach(function (record) {
+    if (record.kind.bot) return;
+    if (record.status_class === "deactivated") return;
+    if (record.kind.owner) humanOwners++;
+    if (record.kind.admin) humanAdmins++;
+  });
+  live.forEach(function (record) {
+    var kind = record.kind;
+    var deactivated = record.status_class === "deactivated";
+    var invited = record.status_class === "invited";
+    var paidInfo = paidState(record);
+    var paid = paidInfo[0], paidAssumed = paidInfo[1];
+    var joined = parseTimestamp(record.joined_raw);
+    var lastActive = parseTimestamp(record.last_active_raw);
+    var messages = parseCount(record.messages_raw);
+    var joinedDays = joined ? diffDays(asOf, joined) : null;
+    var inactiveFor = lastActive
+      ? diffDays(asOf, lastActive) : null;
+    if (record.has_display_name_column &&
+        !record.display_name && !kind.bot)
+      add(record, "missing-display-name", "warning",
+        "no display name, so mentions and search fall back " +
+        "to whatever Slack invents");
+    if (record.has_real_name_column && !record.real_name &&
+        !kind.bot)
+      add(record, "missing-real-name", "warning",
+        "no real name, so the member list cannot say who " +
+        "this account belongs to");
+    if (!record.has_display_name_column &&
+        !record.has_real_name_column && !record.email)
+      add(record, "missing-name", "warning",
+        "no name or email column value, so this row cannot " +
+        "be identified at all");
+    if (record.has_email_column) {
+      if (!record.email) {
+        if (!kind.bot)
+          add(record, "missing-email", "error",
+            "no email address, so password resets, invites, " +
+            "and single sign-on have nothing to match");
+      } else if (!isValidEmail(record.email)) {
+        add(record, "invalid-email", "error",
+          "email " + pyRepr(record.email) + " is not a valid " +
+          "email address");
+      } else if (isFreeMail(record.email) && !kind.bot) {
+        add(record, "personal-email", "warning",
+          "email " + record.email + " is on a personal " +
+          "free-mail domain, so a personal account may hold " +
+          "workspace access");
+      }
+    }
+    if (ownDomains.length && record.email &&
+        isValidEmail(record.email) && !kind.bot &&
+        !deactivated) {
+      var domain = emailDomain(record.email);
+      if (!domainIsOwn(domain, ownDomains)) {
+        add(record, "external-member", "warning",
+          "email domain " + domain + " is outside the own " +
+          "domains (" + ownDomains.join(", ") + "), an " +
+          "external or shared-channel account to confirm " +
+          "still needs access");
+        if (kind.guest || kind.external)
+          cleanup(record, "external guest account");
+      }
+    }
+    if ((record.account_type || record.role) &&
+        !isKnownType(record.account_type, record.role))
+      add(record, "unknown-account-type", "warning",
+        "account type " + pyRepr(record.account_type) +
+        " and role " + pyRepr(record.role) + " match no " +
+        "known Slack account kind, so seat and access rules " +
+        "cannot be applied to it");
+    if (!record.account_type && !record.role &&
+        (record.has_account_type_column ||
+         record.has_role_column))
+      add(record, "missing-account-type", "warning",
+        "no account type or role, so nobody can tell what " +
+        "access this account holds");
+    if (record.status && record.status_class === "unknown")
+      add(record, "unknown-status", "warning",
+        "status " + pyRepr(record.status) + " matches no " +
+        "known member status, so active and deactivated " +
+        "filters will both miss this row");
+    if (!record.status && record.has_status_column)
+      add(record, "missing-status", "warning",
+        "no status, so nobody can tell whether this account " +
+        "is active or deactivated");
+    if (kind.bot && kind.admin) {
+      add(record, "bot-admin", "error",
+        "bot or app account holds an admin or owner role, " +
+        "so a leaked app token carries workspace-wide power");
+      cleanup(record, "bot or app with admin role");
+    }
+    if (kind.guest && kind.admin && !kind.bot) {
+      add(record, "guest-admin", "error",
+        "guest account holds an admin or owner role, far " +
+        "more access than a guest should ever carry");
+      cleanup(record, "guest with admin role");
+    }
+    if (deactivated) {
+      if (record.has_billable_column && paid === true) {
+        add(record, "deactivated-billable", "error",
+          "status is " + pyRepr(record.status) + " but the " +
+          "account is still in the billable seat export, so " +
+          "the workspace may be paying for a seat nobody " +
+          "can use");
+        cleanup(record, "deactivated but billable");
+      } else if (paid !== false) {
+        add(record, "deactivated-member", "warning",
+          "status is " + pyRepr(record.status) + " and the " +
+          "account is still in the member export; confirm " +
+          "it is not holding a paid seat");
+        cleanup(record, "deactivated member");
+      }
+      if (kind.admin && !kind.bot)
+        add(record, "deactivated-admin", "warning",
+          "deactivated account still carries an admin or " +
+          "owner role in the export, stale privilege to " +
+          "strip before any reactivation");
+    }
+    if (kind.single_channel_guest && paid === true &&
+        record.has_billable_column && !deactivated)
+      add(record, "billable-single-channel-guest", "warning",
+        "single-channel guest is marked billable, so check " +
+        "the seat is really meant to be paid");
+    if (record.joined_raw && joined === null)
+      add(record, "invalid-date", "error",
+        "join date " + pyRepr(record.joined_raw) +
+        " does not parse as a date");
+    if (record.last_active_raw && lastActive === null)
+      add(record, "invalid-date", "error",
+        "last active date " + pyRepr(record.last_active_raw) +
+        " does not parse as a date");
+    if (joined && joined.epochUs > asOf.epochUs)
+      add(record, "future-join-date", "error",
+        "join date " + isoDay(joined) + " is after the audit " +
+        "date " + isoDay(asOf) + ", so the account joins in " +
+        "the future");
+    if (lastActive && lastActive.epochUs > asOf.epochUs)
+      add(record, "future-last-active", "error",
+        "last active date " + isoDay(lastActive) + " is " +
+        "after the audit date " + isoDay(asOf));
+    if (joined && lastActive &&
+        lastActive.epochUs < joined.epochUs)
+      add(record, "last-active-before-join", "error",
+        "last active " + isoDay(lastActive) + " is before " +
+        "the join date " + isoDay(joined) + ", so the " +
+        "activity predates the account");
+    if (record.messages_raw && messages === null)
+      add(record, "invalid-messages", "error",
+        "messages posted " + pyRepr(record.messages_raw) +
+        " is not a whole number");
+    else if (messages !== null && messages < 0n)
+      add(record, "invalid-messages", "error",
+        "messages posted is " + messages.toString() +
+        ", below zero");
+    var activeHuman = !kind.bot && !deactivated && !invited;
+    if (activeHuman && !kind.guest && paid === true &&
+        inactiveFor !== null && inactiveFor > inactiveDays) {
+      var saving = "";
+      if (seatCost !== null && seatCost !== undefined)
+        saving = "; deactivating saves about " +
+          formatMoney(seatCost) + " a month at the given " +
+          "seat cost";
+      var assumed = paidAssumed
+        ? " (assumed paid, no billing column)" : "";
+      add(record, "inactive-paid", "warning",
+        "paid member" + assumed + " last active " +
+        inactiveFor + " days ago, over the " + inactiveDays +
+        " day limit" + saving);
+      cleanup(record, "paid member inactive " + inactiveFor +
+        " days");
+      if (kind.admin)
+        add(record, "inactive-admin", "warning",
+          "admin or owner last active " + inactiveFor +
+          " days ago, dormant privilege nobody is watching");
+    }
+    if (activeHuman && kind.guest) {
+      var guestInactive = inactiveFor !== null &&
+        inactiveFor > inactiveDays;
+      var guestOld = lastActive === null &&
+        joinedDays !== null && joinedDays > inactiveDays;
+      if (guestInactive || guestOld) {
+        var detail = guestInactive
+          ? "last active " + inactiveFor + " days ago"
+          : "joined " + joinedDays + " days ago with no " +
+            "recorded activity";
+        add(record, "inactive-guest", "warning",
+          "guest account " + detail + ", over the " +
+          inactiveDays + " day limit; guest access nobody " +
+          "uses is an access leak");
+        cleanup(record, "inactive guest account");
+      }
+      if (joinedDays !== null &&
+          joinedDays > LONG_LIVED_GUEST_DAYS) {
+        add(record, "long-lived-guest", "warning",
+          "guest account joined " + joinedDays + " days ago " +
+          "and is still open, over a year of guest access " +
+          "to re-justify");
+        cleanup(record, "guest account over a year old");
+      }
+    }
+    if (activeHuman && !kind.guest && messages === 0n &&
+        joinedDays !== null && joinedDays > NEVER_ACTIVE_DAYS) {
+      add(record, "never-active", "warning",
+        "joined " + joinedDays + " days ago and has posted " +
+        "zero messages, a seat that never really arrived");
+      cleanup(record, "joined " + joinedDays +
+        " days ago, zero messages");
+    }
+    [["display name", record.display_name],
+     ["real name", record.real_name],
+     ["email", record.email],
+     ["account type", record.account_type],
+     ["status", record.status]].forEach(function (pair) {
+      var indexes = columns[pair[0].replace(/ /g, "_")] || [];
+      for (var i = 0; i < indexes.length; i++) {
+        var raw = record.values[indexes[i]];
+        if (raw && raw !== pyStrip(raw)) {
+          add(record, "whitespace-value", "warning",
+            pair[0] + " " + pyRepr(raw) + " has leading or " +
+            "trailing whitespace, so exact-match filters " +
+            "miss this member");
+          break;
+        }
+      }
+    });
+  });
+  var memberCount = live.length;
+  if (memberCount) {
+    var hasRoleData = !!(columns.account_type || columns.role ||
+      columns.is_owner || columns.is_admin);
+    if (hasRoleData && humanOwners === 0)
+      add("workspace", "no-workspace-owner", "error",
+        "no active human owner in the export, so nobody in " +
+        "this list can change billing, owners, or workspace " +
+        "settings");
+    if (humanOwners === 1 &&
+        memberCount >= SINGLE_OWNER_MIN_MEMBERS)
+      add("workspace", "single-owner", "warning",
+        "exactly one active owner for " + memberCount +
+        " members, so one departure or lockout strands the " +
+        "workspace");
+    if (humanOwners > OWNER_FLOOR &&
+        humanOwners > OWNER_SHARE * memberCount)
+      add("workspace", "too-many-owners", "warning",
+        humanOwners + " active owners for " + memberCount +
+        " members, over both the " + OWNER_FLOOR +
+        " owner floor and " + Math.trunc(OWNER_SHARE * 100) +
+        "% of the workspace; owners can delete the workspace " +
+        "and change billing");
+    if (humanAdmins > ADMIN_FLOOR &&
+        humanAdmins > ADMIN_SHARE * memberCount)
+      add("workspace", "too-many-admins", "warning",
+        humanAdmins + " active admins and owners for " +
+        memberCount + " members, over both the " +
+        ADMIN_FLOOR + " admin floor and " +
+        Math.trunc(ADMIN_SHARE * 100) + "% of the workspace; " +
+        "privilege sprawl widens every incident");
+  }
+  variantFindings(add, "workspace", "account-type",
+    live.map(function (r) { return r.account_type; }));
+  variantFindings(add, "workspace", "status",
+    live.map(function (r) { return r.status; }));
+  variantFindings(add, "workspace", "role",
+    live.map(function (r) { return r.role; }));
+  return findings;
+}
+function riskLevel(score) {
+  if (score >= 20) return "HIGH";
+  if (score >= 6) return "MEDIUM";
+  return "LOW";
+}
+function cleanupCandidates(records) {
+  return records.filter(function (r) {
+    return r.cleanup_reasons && r.cleanup_reasons.length;
+  });
+}
+function summarize(records, findings, asOf, opts) {
+  var errors = findings.filter(function (f) {
+    return f.severity === "error";
+  });
+  var warnings = findings.filter(function (f) {
+    return f.severity === "warning";
+  });
+  var byLine = {};
+  findings.forEach(function (item) {
+    if (item.line === null || item.line === undefined) return;
+    if (!byLine[item.line]) byLine[item.line] = [0, 0];
+    if (item.severity === "error") byLine[item.line][0]++;
+    else byLine[item.line][1]++;
+  });
+  var perRecord = records.map(function (record) {
+    var counts = byLine[record.line] || [0, 0];
+    var score = 10 * counts[0] + 3 * counts[1];
+    var entry = new Map();
+    entry.set("record", record.label);
+    entry.set("errors", counts[0]);
+    entry.set("warnings", counts[1]);
+    entry.set("score", score);
+    entry.set("risk", riskLevel(score));
+    return entry;
+  });
+  perRecord.sort(function (a, b) {
+    if (b.get("score") !== a.get("score"))
+      return b.get("score") - a.get("score");
+    return cmpPyStr(a.get("record"), b.get("record"));
+  });
+  var header = records.length ? records[0].headers : [];
+  function countCode(code) {
+    return findings.filter(function (f) {
+      return f.code === code;
+    }).length;
+  }
+  var skipped = records.length
+    ? (records[0].skipped_checks || []) : [];
+  var denom = Math.max(records.length, 1);
+  var health = Math.max(0, 100 - Math.floor(
+    (100 * errors.length + 20 * warnings.length) / denom));
+  var byCodeCount = {};
+  findings.forEach(function (f) {
+    byCodeCount[f.code] = (byCodeCount[f.code] || 0) + 1;
+  });
+  var byCode = new Map();
+  Object.keys(byCodeCount).sort(function (a, b) {
+    if (byCodeCount[b] !== byCodeCount[a])
+      return byCodeCount[b] - byCodeCount[a];
+    return cmpPyStr(a, b);
+  }).forEach(function (code) {
+    byCode.set(code, byCodeCount[code]);
+  });
+  function countKind(key) {
+    return records.filter(function (r) {
+      return r.kind[key] && !isEmptyRecord(r);
+    }).length;
+  }
+  var seatCost = opts.seat_cost;
+  var savingSeats = countCode("inactive-paid") +
+    countCode("deactivated-billable");
+  var summary = new Map();
+  summary.set("records", records.length);
+  summary.set("members", records.length);
+  summary.set("columns", header.length);
+  summary.set("active_members", records.filter(function (r) {
+    return (r.status_class === "active" ||
+      r.status_class === "") && !isEmptyRecord(r);
+  }).length);
+  summary.set("deactivated_members", records.filter(function (r) {
+    return r.status_class === "deactivated";
+  }).length);
+  summary.set("guests", countKind("guest"));
+  summary.set("bots", countKind("bot"));
+  summary.set("external_members", countKind("external"));
+  summary.set("owners", records.filter(function (r) {
+    return r.kind.owner && !r.kind.bot &&
+      r.status_class !== "deactivated";
+  }).length);
+  summary.set("admins", records.filter(function (r) {
+    return r.kind.admin && !r.kind.bot &&
+      r.status_class !== "deactivated";
+  }).length);
+  summary.set("billable_seats", records.filter(function (r) {
+    return paidState(r)[0] === true && !isEmptyRecord(r);
+  }).length);
+  summary.set("findings", findings.length);
+  summary.set("errors", errors.length);
+  summary.set("warnings", warnings.length);
+  summary.set("health_score", health);
+  summary.set("deactivated_billable",
+    countCode("deactivated-billable"));
+  summary.set("inactive_paid", countCode("inactive-paid"));
+  summary.set("inactive_guests", countCode("inactive-guest"));
+  summary.set("external_outside_domain",
+    countCode("external-member"));
+  summary.set("duplicate_emails", countCode("duplicate-email"));
+  summary.set("duplicate_names", countCode("duplicate-name"));
+  summary.set("bot_admins", countCode("bot-admin"));
+  summary.set("never_active", countCode("never-active"));
+  summary.set("missing_emails", countCode("missing-email"));
+  summary.set("invalid_emails", countCode("invalid-email"));
+  summary.set("personal_emails", countCode("personal-email"));
+  summary.set("cleanup_candidates",
+    cleanupCandidates(records).length);
+  summary.set("saving_seats", savingSeats);
+  summary.set("seat_cost", seatCost !== null &&
+    seatCost !== undefined ? formatMoney(seatCost) : null);
+  summary.set("estimated_monthly_saving", seatCost !== null &&
+    seatCost !== undefined
+    ? formatMoney(seatCost, savingSeats) : null);
+  summary.set("estimated_annual_saving", seatCost !== null &&
+    seatCost !== undefined
+    ? formatMoney(seatCost, savingSeats * 12) : null);
+  summary.set("own_domains", (opts.own_domains || [])
+    .map(normalizeDomain));
+  summary.set("inactive_days", opts.inactive_days);
+  summary.set("skipped_checks", skipped);
+  summary.set("findings_by_code", byCode);
+  summary.set("per_record", perRecord);
+  return summary;
+}
+function renderText(summary, findings, opts, asOf) {
+  var lines = [];
+  lines.push("slack-member-doctor " + VERSION);
+  lines.push("Members: " + summary.get("members") +
+    "  Columns: " + summary.get("columns"));
+  var own = summary.get("own_domains").join(", ") || "not given";
+  lines.push("Audit date: " + fmtDayTime(asOf) +
+    "  Inactive after: " + opts.inactive_days +
+    " days  Own domains: " + own);
+  if (summary.get("seat_cost") !== null)
+    lines.push("Seat cost: " + summary.get("seat_cost") +
+      " a month  Estimated saving: " +
+      summary.get("estimated_monthly_saving") +
+      " a month (" + summary.get("estimated_annual_saving") +
+      " a year) from " + summary.get("saving_seats") + " seats");
+  lines.push("Health score: " + summary.get("health_score") +
+    "/100");
+  lines.push("Errors: " + summary.get("errors") +
+    "  Warnings: " + summary.get("warnings") +
+    "  Active: " + summary.get("active_members") +
+    "  Deactivated: " + summary.get("deactivated_members") +
+    "  Guests: " + summary.get("guests") +
+    "  Bots and apps: " + summary.get("bots"));
+  lines.push("Owners: " + summary.get("owners") +
+    "  Admins and owners: " + summary.get("admins") +
+    "  Billable seats: " + summary.get("billable_seats") +
+    "  Cleanup candidates: " +
+    summary.get("cleanup_candidates"));
+  lines.push("Deactivated billable: " +
+    summary.get("deactivated_billable") +
+    "  Inactive paid: " + summary.get("inactive_paid") +
+    "  Inactive guests: " + summary.get("inactive_guests") +
+    "  External outside own domains: " +
+    summary.get("external_outside_domain"));
+  lines.push("Duplicate emails: " +
+    summary.get("duplicate_emails") +
+    "  Duplicate names: " + summary.get("duplicate_names") +
+    "  Bots with admin: " + summary.get("bot_admins") +
+    "  Never active: " + summary.get("never_active"));
+  lines.push("Missing emails: " + summary.get("missing_emails") +
+    "  Invalid emails: " + summary.get("invalid_emails") +
+    "  Personal emails: " + summary.get("personal_emails"));
+  if (summary.get("skipped_checks").length)
+    lines.push("Skipped checks (no matching column): " +
+      summary.get("skipped_checks").join("; "));
+  lines.push("");
+  lines.push("Per-member health table (riskiest first):");
+  lines.push(padRightCp("member", 32) + " " +
+    padLeftCp("errors", 6) + " " + padLeftCp("warnings", 8) +
+    " " + padLeftCp("score", 5) + " " + padRightCp("risk", 6));
+  summary.get("per_record").forEach(function (entry) {
+    lines.push(padRightCp(cpSlice(entry.get("record"), 32), 32) +
+      " " + padLeftCp(String(entry.get("errors")), 6) +
+      " " + padLeftCp(String(entry.get("warnings")), 8) +
+      " " + padLeftCp(String(entry.get("score")), 5) +
+      " " + padRightCp(entry.get("risk"), 6));
+  });
+  if (findings.length) {
+    lines.push("");
+    lines.push("Findings by code:");
+    summary.get("findings_by_code").forEach(function (count, code) {
+      lines.push("  " + code + " x" + count);
+    });
+    lines.push("");
+    lines.push("Findings:");
+    var grouped = {}, groupKeys = [];
+    findings.forEach(function (item) {
+      var key = item.severity + "\u0000" + item.code;
+      if (!grouped[key]) {
+        grouped[key] = { severity: item.severity,
+          code: item.code, items: [] };
+        groupKeys.push(key);
+      }
+      grouped[key].items.push(item);
+    });
+    groupKeys.sort(function (ka, kb) {
+      var a = grouped[ka], b = grouped[kb];
+      var sa = a.severity === "error" ? 0 : 1;
+      var sb = b.severity === "error" ? 0 : 1;
+      if (sa !== sb) return sa - sb;
+      if (b.items.length !== a.items.length)
+        return b.items.length - a.items.length;
+      return cmpPyStr(a.code, b.code);
+    });
+    groupKeys.forEach(function (key) {
+      var group = grouped[key];
+      lines.push("[" + group.severity.toUpperCase() + "] " +
+        group.code + " x" + group.items.length);
+      var shown = opts.verbose ? group.items
+        : group.items.slice(0, opts.max_examples);
+      shown.forEach(function (item) {
+        lines.push("  " + item.record + ": " + item.message);
+      });
+      if (group.items.length > shown.length)
+        lines.push("  ... and " +
+          (group.items.length - shown.length) +
+          " more (use --verbose)");
+    });
+  } else {
+    lines.push("");
+    lines.push("No findings. This export is clean.");
+  }
+  return lines.join("\n") + "\n";
+}
+function renderJson(summary, findings, asOf) {
+  var report = new Map();
+  report.set("tool", "slack-member-doctor");
+  report.set("version", VERSION);
+  report.set("as_of", isoDay(asOf) + "T" + pad2(asOf.h) + ":" +
+    pad2(asOf.mi) + ":" + pad2(asOf.s));
+  report.set("summary", summary);
+  report.set("findings", findings.map(function (item) {
+    var entry = new Map();
+    entry.set("record", item.record);
+    entry.set("code", item.code);
+    entry.set("severity", item.severity);
+    entry.set("message", item.message);
+    return entry;
+  }));
+  return pyJson(report, 0) + "\n";
+}
+function csvField(value) {
+  var text = String(value);
+  if (/[",\r\n]/.test(text))
+    return '"' + text.replace(/"/g, '""') + '"';
+  return text;
+}
+function renderCsv(findings) {
+  var lines = [["record", "code", "severity", "message"]
+    .map(csvField).join(",")];
+  findings.forEach(function (item) {
+    lines.push([item.record, item.code, item.severity,
+      item.message].map(csvField).join(","));
+  });
+  return lines.join("\n") + "\n";
+}
+function renderCleanupCsv(records) {
+  var lines = [["name", "display_name", "email",
+    "account_type", "role", "status", "joined", "last_active",
+    "messages", "reasons"].map(csvField).join(",")];
+  cleanupCandidates(records).forEach(function (record) {
+    lines.push([record.real_name || record.label,
+      record.display_name, record.email, record.account_type,
+      record.role, record.status, record.joined_raw,
+      record.last_active_raw, record.messages_raw,
+      record.cleanup_reasons.join("; ")]
+      .map(csvField).join(","));
+  });
+  return lines.join("\n") + "\n";
+}
+function parseCsvRows(text) {
+  if (text.indexOf("\u0000") >= 0)
+    throw UsageError("<text> is not a readable CSV file: " +
+      "line contains NUL");
+  var rows = [], pos = 0;
+  while (pos < text.length) {
+    var record = parseNextRecord(text, pos);
+    rows.push(record.cells);
+    pos = record.nextPos;
+  }
+  return rows;
+}
+function parseNextRecord(text, pos) {
+  var row = [], field = "", fieldCp = 0;
+  var state = 0, touched = false;
+  function append(ch) {
+    field += ch;
+    var code = ch.charCodeAt(0);
+    if (code < 0xDC00 || code > 0xDFFF) fieldCp++;
+    if (fieldCp > 131072)
+      throw UsageError("<text> is not a readable CSV file: " +
+        "field larger than field limit (131072)");
+  }
+  function endField() { row.push(field); field = ""; fieldCp = 0; }
+  function finish(nextPos) {
+    if (!touched && row.length === 0 && field === "")
+      return { cells: [], nextPos: nextPos };
+    endField();
+    return { cells: row, nextPos: nextPos };
+  }
+  for (var i = pos; i < text.length; i++) {
+    var ch = text[i];
+    if (state === 2) {
+      if (ch === '"') state = 3; else append(ch);
+      continue;
+    }
+    if (state === 3) {
+      if (ch === '"') { append('"'); state = 2; continue; }
+      state = 1;
+    }
+    if (ch === ",") {
+      endField(); state = 0; touched = true; continue;
+    }
+    if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && i + 1 < text.length &&
+          text[i + 1] === "\n")
+        return finish(i + 2);
+      return finish(i + 1);
+    }
+    if (state === 0 && ch === '"') {
+      state = 2; touched = true; continue;
+    }
+    append(ch); state = 1; touched = true;
+  }
+  return finish(text.length);
+}
+function pickOption(options, names) {
+  for (var i = 0; i < names.length; i++)
+    if (options[names[i]] !== undefined) return options[names[i]];
+  return undefined;
+}
+function parsePyInt(value) {
+  var t = asciiDigits(pyStrip(String(value)));
+  if (!/^[+-]?\d(?:_?\d)*$/.test(t)) return null;
+  if (t.replace(/[^0-9]/g, "").length > 4300) return null;
+  return BigInt(t.replace(/_/g, ""));
+}
+function intOption(value, flag, defaultValue) {
+  if (value === undefined || value === null || value === "")
+    return defaultValue;
+  if (typeof value === "number" && Number.isInteger(value))
+    return value;
+  var n = parsePyInt(value);
+  if (n === null)
+    throw new Error("argument " + flag +
+      ": invalid int value: " + pyRepr(String(value)));
+  return n > 1000000000n ? 1000000000
+    : (n < -1000000000n ? -1000000000 : Number(n));
+}
+function buildRun(inputText, options) {
+  var format = options.format || "text";
+  if (["text", "json", "csv"].indexOf(format) < 0)
+    throw new Error("argument --format: invalid choice: " +
+      pyRepr(String(format)) +
+      " (choose from 'text', 'json', 'csv')");
+  if (options.json) format = "json";
+  var failOn = pickOption(options, ["failOn", "fail_on"]);
+  if (failOn !== undefined && failOn !== null && failOn !== "" &&
+      ["error", "warning", "never"].indexOf(failOn) < 0)
+    throw new Error("argument --fail-on: invalid choice: " +
+      pyRepr(String(failOn)) +
+      " (choose from 'error', 'warning', 'never')");
+  var inactiveDays = intOption(
+    pickOption(options, ["inactiveDays", "inactive_days"]),
+    "--inactive-days", DEFAULT_INACTIVE_DAYS);
+  var maxExamples = intOption(
+    pickOption(options, ["maxExamples", "max_examples"]),
+    "--max-examples", DEFAULT_MAX_EXAMPLES);
+  if (inactiveDays < 0)
+    throw UsageError("--inactive-days must be at least 0");
+  if (maxExamples < 0)
+    throw UsageError("--max-examples must be at least 0");
+  var seatRaw = pickOption(options, ["seatCost", "seat_cost"]);
+  var seatCost = null;
+  if (seatRaw !== undefined && seatRaw !== null &&
+      seatRaw !== "") {
+    seatCost = parseSeatCost(seatRaw);
+    if (seatCost === null || !seatCost.finite ||
+        (seatCost.sign < 0 && seatCost.coeff !== 0n))
+      throw UsageError("--seat-cost " +
+        pyRepr(String(seatRaw)) +
+        " is not a valid non-negative amount");
+  }
+  var ownRaw = pickOption(options,
+    ["ownDomains", "own_domains", "ownDomain", "own_domain"]);
+  var ownList = [];
+  if (Array.isArray(ownRaw))
+    ownList = ownRaw.map(function (v) { return String(v); });
+  else if (ownRaw !== undefined && ownRaw !== null &&
+      ownRaw !== "")
+    ownList = String(ownRaw).split(/[,\s;]+/)
+      .filter(function (v) { return v; });
+  var ownDomains = ownList.map(normalizeDomain);
+  if (ownDomains.some(function (d) {
+        return !d || d.indexOf(".") < 0;
+      }))
+    throw UsageError("--own-domain values must be domains " +
+      "such as example.com");
+  var asOfRaw = pickOption(options, ["asOf", "as_of"]);
+  var asOf;
+  if (asOfRaw === undefined || asOfRaw === null ||
+      asOfRaw === "") {
+    var now = new Date();
+    asOf = makeDateTime(now.getUTCFullYear(),
+      now.getUTCMonth() + 1, now.getUTCDate(),
+      now.getUTCHours(), now.getUTCMinutes(),
+      now.getUTCSeconds(), now.getUTCMilliseconds() * 1000, 0);
+  } else {
+    asOf = parseTimestamp(String(asOfRaw));
+    if (asOf === null)
+      throw UsageError("--as-of " + pyRepr(String(asOfRaw)) +
+        " is not a readable date");
+  }
+  var opts = { inactive_days: inactiveDays,
+    seat_cost: seatCost, own_domains: ownDomains,
+    max_examples: maxExamples, verbose: !!options.verbose };
+  var parsed = parseCsvText(String(inputText), asOf, opts);
+  var findings = parsed.findings.concat(
+    audit(parsed.records, asOf, opts));
+  var summary = summarize(parsed.records, findings, asOf, opts);
+  return { format: format, records: parsed.records,
+    findings: findings, summary: summary, opts: opts,
+    asOf: asOf };
+}
+// window.runTool(inputText, options): inputText is the Slack
+// member CSV export. Options mirror the CLI flags: format
+// ("text", "json" or "csv"), json, check, strict, failOn,
+// inactiveDays, seatCost, ownDomains (an array, one entry per
+// --own-domain flag; a single string is split on commas and
+// spaces), asOf, verbose and maxExamples. Snake case spellings
+// of the option names are accepted too. check, strict and
+// failOn only set the CLI exit code, so they never change the
+// printed report. Fatal errors return a string starting with
+// "ERROR: ".
+window.runTool = function (inputText, options) {
+  options = options || {};
+  try {
+    var run = buildRun(inputText, options);
+    if (run.format === "json")
+      return renderJson(run.summary, run.findings, run.asOf);
+    if (run.format === "csv") return renderCsv(run.findings);
+    return renderText(run.summary, run.findings, run.opts,
+      run.asOf);
+  } catch (e) {
+    return "ERROR: " + e.message + "\n";
+  }
+};
+// The --cleanup-out file content, for the download button. The
+// CLI writes it to a file and prints only the report, so this
+// stays a separate entry point.
+window.cleanupCsv = function (inputText, options) {
+  options = options || {};
+  try {
+    var run = buildRun(inputText, options);
+    return renderCleanupCsv(run.records);
+  } catch (e) {
+    return "ERROR: " + e.message + "\n";
+  }
+};
+</script>
+<script>
+var SAMPLE = "User ID,Display Name,Real Name,Email,Account Type,Role,Status,Joined,Last Active,Messages Posted,Billable,Notes\nU001,ana,Ana Ruiz,ana@example.com,Member,Owner,Active,2023-02-06,2026-12-26,4210,Yes,Owner\nU002,sara,Sara Kim,sara@example.com,Member,Owner,Active,2023-02-06,2026-12-25,3985,Yes,Owner\nU003,maya,Maya Chen,maya@example.com,Member,Owner,Active,2023-03-13,2026-12-26,5120,Yes,Owner\nU004,tom,Tom Reed,tom@example.com,Member,Owner,Active,2023-04-03,2026-12-24,1875,Yes,Owner\nU005,priya,Priya Nair,priya@example.com,Member,Owner,Active,2023-05-08,2026-12-23,2044,Yes,Owner\nU006,leo,Leo Fischer,leo@example.com,Member,Admin,Active,2023-06-05,2026-12-22,932,Yes,Admin\nU007,nina,Nina Petrova,nina@example.com,Member,Admin,Active,2023-07-10,2026-12-21,1108,Yes,Admin\nU008,omar,Omar Haddad,omar@example.com,Member,Admin,Active,2023-08-14,2026-05-01,764,Yes,Inactive admin\nU009,ivy,Ivy Zhang,ivy@example.com,Member,Admin,Active,2023-09-11,2026-12-20,521,Yes,Admin\nU010,ben,Ben Carter,ben@example.com,member,Member,active,2024-01-15,2026-12-19,388,Yes,Case variants\nU011,zoe,Zoe Laurent,zoe@example.com,Member,Member,Active,2024-02-12,2026-07-01,612,Yes,Inactive paid\nU012,max,Max Weber,max@example.com,Member,Member,Active,2024-03-11,2026-06-15,845,Yes,Inactive paid\nU013,kim,Kim Novak,kim@example.com,Member,Member,Deactivated,2024-04-08,2025-12-01,1204,Yes,Deactivated billable\nU014,sam,Sam Ortiz,sam@example.com,Member,Member,Deleted,2024-05-06,2025-11-03,733,Yes,Deleted billable\nU015,ruth,Ruth Adeyemi,ruth@example.com,Member,Admin,Deactivated,2024-06-03,2026-01-19,991,No,Deactivated admin\nU016,pat,Pat Morgan,pat@partner.example.org,Multi-Channel Guest,Guest,Active,2025-01-06,2026-04-01,47,Yes,Inactive external guest\nU017,jo,Jo Ellis,jo@agency.example.net,Single-Channel Guest,Guest,Active,2024-10-07,2026-12-18,88,Yes,Billable single guest\nU018,dee,Dee Raman,dee@vendor.example.net,Guest,Guest,Active,2025-11-03,2026-12-17,35,No,External guest\nU019,alex.one,Alex Morgan,alex.morgan@example.com,Member,Member,Active,2024-07-08,2026-12-16,764,Yes,Duplicate name\nU020,alex.two,Alex Morgan,alex.m@example.com,Member,Member,Active,2024-08-05,2026-12-15,521,Yes,Duplicate name\nU021,ana.work,Ana Ruiz Work,ana@example.com,Member,Member,Active,2025-02-03,2026-12-14,96,Yes,Duplicate email\nU001,ana.clone,Ana Clone,ana.clone@example.com,Member,Member,Active,2025-03-03,2026-12-13,41,Yes,Duplicate user id\nU023,deploybot,Deploy Bot,deploybot@example.com,Bot,Admin,Active,2024-09-02,2026-12-26,9021,No,Bot admin\nU024,reportapp,Report App,reports@example.com,App,Member,Active,2024-10-14,2026-12-25,3012,No,App\nU025,noemail,Noah Email,,Member,Member,Active,2025-04-07,2026-12-12,210,Yes,Missing email\nU026,bademail,Bea Mail,bea-at-example,Member,Member,Active,2025-05-05,2026-12-11,187,Yes,Invalid email\nU027,gmail.gus,Gus Hart,gus.hart@gmail.com,Member,Member,Active,2025-06-02,2026-12-10,264,Yes,Personal email\nU028,future.fay,Fay Future,fay@example.com,Member,Member,Active,2027-02-01,2026-12-09,12,Yes,Future join\nU029,early.eli,Eli Early,eli@example.com,Member,Member,Active,2026-06-01,2026-05-01,58,Yes,Active before join\nU030,quiet.quinn,Quinn Quiet,quinn@example.com,Member,Member,Active,2026-08-03,2026-12-08,0,Yes,Never posted\nU031,,Wren NoDisplay,wren@example.com,Member,Member,Active,2025-07-07,2026-12-07,143,Yes,Missing display name\nU032,noname,,noname@example.com,Member,Member,Active,2025-08-04,2026-12-06,129,Yes,Missing real name\nU033,odd.otto,Otto Odd,otto@example.com,Superuser,Member,Active,2025-09-01,2026-12-05,77,Yes,Unknown type\nU034,state.sue,Sue State,sue@example.com,Member,Member,On Leave,2025-10-06,2026-12-04,66,Yes,Unknown status\nU035,guest.gail,Gail Guest,gail@example.com,Guest,Admin,Active,2025-11-10,2026-12-03,54,No,Guest admin\nU036,baddate,Dan Date,dan@example.com,Member,Member,Active,next Monday,2026-12-02,43,Yes,Invalid join date\nU037,many.msg,Mia Messages,mia@example.com,Member,Member,Active,2025-12-01,2026-12-01,lots,Yes,Invalid messages\nU038, spacey,Sue Space,sue.space@example.com,Member,Member,Active,2026-01-05,2026-11-30,39,Yes,Whitespace id only\nU010,ben,Ben Carter,ben@example.com,member,Member,active,2024-01-15,2026-12-19,388,Yes,Case variants\n,,,,,,,,,,,\nBroken Row,only-three-fields,here\n";
+
+var inputEl = document.getElementById("input");
+var outEl = document.getElementById("out");
+var formatEl = document.getElementById("opt-format");
+var asOfEl = document.getElementById("opt-as-of");
+var inactiveDaysEl = document.getElementById("opt-inactive-days");
+var seatCostEl = document.getElementById("opt-seat-cost");
+var ownDomainEl = document.getElementById("opt-own-domain");
+var failOnEl = document.getElementById("opt-fail-on");
+var maxEl = document.getElementById("opt-max");
+var jsonEl = document.getElementById("opt-json");
+var checkEl = document.getElementById("opt-check");
+var strictEl = document.getElementById("opt-strict");
+var verboseEl = document.getElementById("opt-verbose");
+var lastReport = "";
+function loadFile(file) {
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    inputEl.value = String(reader.result || "");
+    runNow();
+  };
+  reader.readAsText(file);
+}
+document.getElementById("file").addEventListener("change", function (ev) {
+  loadFile(ev.target.files && ev.target.files[0]);
+});
+inputEl.addEventListener("dragover", function (ev) {
+  ev.preventDefault();
+});
+inputEl.addEventListener("drop", function (ev) {
+  ev.preventDefault();
+  var files = ev.dataTransfer && ev.dataTransfer.files;
+  if (files && files.length) {
+    loadFile(files[0]);
+  } else if (ev.dataTransfer) {
+    inputEl.value = ev.dataTransfer.getData("text/plain");
+    runNow();
+  }
+});
+function currentOptions() {
+  return {
+    format: formatEl.value,
+    asOf: asOfEl.value === "" ? undefined : asOfEl.value,
+    inactiveDays: inactiveDaysEl.value,
+    seatCost: seatCostEl.value === "" ? undefined : seatCostEl.value,
+    ownDomains: ownDomainEl.value === "" ? undefined : ownDomainEl.value,
+    failOn: failOnEl.value,
+    maxExamples: maxEl.value,
+    json: jsonEl.checked,
+    check: checkEl.checked,
+    strict: strictEl.checked,
+    verbose: verboseEl.checked
+  };
+}
+function runNow() {
+  try {
+    lastReport = window.runTool(inputEl.value, currentOptions());
+    outEl.textContent = lastReport;
+  } catch (e) {
+    lastReport = "ERROR: " + e.message + "\n";
+    outEl.textContent = lastReport;
+  }
+}
+function loadSample() {
+  inputEl.value = SAMPLE;
+  formatEl.value = "text";
+  asOfEl.value = "2026-12-27";
+  inactiveDaysEl.value = "90";
+  seatCostEl.value = "12.50";
+  ownDomainEl.value = "example.com";
+  failOnEl.value = "error";
+  maxEl.value = "5";
+  jsonEl.checked = false;
+  checkEl.checked = false;
+  strictEl.checked = false;
+  verboseEl.checked = false;
+}
+function downloadText(text, name) {
+  var blob = new Blob([text], { type: "text/plain" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+document.getElementById("sample").addEventListener("click", function () {
+  loadSample();
+  runNow();
+});
+document.getElementById("run").addEventListener("click", runNow);
+document.getElementById("download").addEventListener("click", function () {
+  var text = lastReport || outEl.textContent;
+  var isJson = jsonEl.checked || formatEl.value === "json";
+  downloadText(text, isJson
+    ? "slack-member-report.json"
+    : (formatEl.value === "csv" ? "slack-member-report.csv"
+                                : "slack-member-report.txt"));
+});
+document.getElementById("download-cleanup").addEventListener("click", function () {
+  var text = window.cleanupCsv(inputEl.value, currentOptions());
+  downloadText(text, "slack-cleanup-candidates.csv");
+});
+loadSample();
+runNow();
+</script>
+</body>
+</html>

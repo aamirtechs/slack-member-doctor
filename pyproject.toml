@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slack-member-doctor"
+version = "1.0.0"
+description = "Offline auditor for a Slack member or analytics CSV export: deactivated members still billable, inactive paid seats with a saving estimate, stale and year-old guests, external accounts outside your own domains, duplicate emails and names, bots and guests with admin roles, owner and admin sprawl, missing, invalid and personal emails, date contradictions, and never-active members"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+
+[project.scripts]
+slack-member-doctor = "slack_member_doctor:main_entry"
+
+[tool.setuptools]
+py-modules = ["slack_member_doctor"]

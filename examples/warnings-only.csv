@@ -1,0 +1,13 @@
+User ID,Display Name,Real Name,Email,Account Type,Role,Status,Joined,Last Active,Messages Posted,Billable,Notes
+U101,ana,Ana Ruiz,ana@example.com,Member,Owner,Active,2024-03-04,2026-12-26,4210,Yes,Only owner
+U102,sara,Sara Kim,sara@example.com,member,Admin,active,2024-05-13,2026-12-25,3985,Yes,Case variants
+U103,maya,Maya Chen,maya@example.com,Member,Member,Active,2025-01-20,2026-12-24,1875,Yes,Support
+U104,tom,Tom Reed,tom@example.com,Member,Member,Active,2025-02-10,2026-08-01,932,Yes,Inactive paid seat
+U105,alex.one,Alex Morgan,alex.morgan@example.com,Member,Member,Active,2025-04-07,2026-12-23,764,Yes,Duplicate name
+U106,alex.two,Alex Morgan,alex.m@example.com,Member,Member,Active,2025-06-16,2026-12-22,521,Yes,Duplicate name
+U107,leo,Leo Fischer,leo.fischer@gmail.com,Member,Member,Active,2025-09-08,2026-12-21,388,Yes,Personal email
+U108,pat,Pat Morgan,pat@partner.example.org,Multi-Channel Guest,Guest,Active,2026-01-12,2026-06-01,47,Yes,Inactive external guest
+U109,,Nina Petrova,nina@example.com,Member,Member,Active,2026-03-02,2026-12-20,204,Yes,Missing display name
+U110,omar,Omar Haddad,omar@example.com,Member,Member,Active,2026-10-01,2026-12-20,0,Yes,Never posted
+U111,ivy,Ivy Zhang,ivy@example.com,Member,Member,Active,2026-04-13,2026-12-26,611,Yes,Engineering
+U112,ben,Ben Carter,ben@example.com,Member,Member,Active,2026-05-18,2026-12-25,429,Yes,Marketing

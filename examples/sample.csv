@@ -1,0 +1,42 @@
+User ID,Display Name,Real Name,Email,Account Type,Role,Status,Joined,Last Active,Messages Posted,Billable,Notes
+U001,ana,Ana Ruiz,ana@example.com,Member,Owner,Active,2023-02-06,2026-12-26,4210,Yes,Owner
+U002,sara,Sara Kim,sara@example.com,Member,Owner,Active,2023-02-06,2026-12-25,3985,Yes,Owner
+U003,maya,Maya Chen,maya@example.com,Member,Owner,Active,2023-03-13,2026-12-26,5120,Yes,Owner
+U004,tom,Tom Reed,tom@example.com,Member,Owner,Active,2023-04-03,2026-12-24,1875,Yes,Owner
+U005,priya,Priya Nair,priya@example.com,Member,Owner,Active,2023-05-08,2026-12-23,2044,Yes,Owner
+U006,leo,Leo Fischer,leo@example.com,Member,Admin,Active,2023-06-05,2026-12-22,932,Yes,Admin
+U007,nina,Nina Petrova,nina@example.com,Member,Admin,Active,2023-07-10,2026-12-21,1108,Yes,Admin
+U008,omar,Omar Haddad,omar@example.com,Member,Admin,Active,2023-08-14,2026-05-01,764,Yes,Inactive admin
+U009,ivy,Ivy Zhang,ivy@example.com,Member,Admin,Active,2023-09-11,2026-12-20,521,Yes,Admin
+U010,ben,Ben Carter,ben@example.com,member,Member,active,2024-01-15,2026-12-19,388,Yes,Case variants
+U011,zoe,Zoe Laurent,zoe@example.com,Member,Member,Active,2024-02-12,2026-07-01,612,Yes,Inactive paid
+U012,max,Max Weber,max@example.com,Member,Member,Active,2024-03-11,2026-06-15,845,Yes,Inactive paid
+U013,kim,Kim Novak,kim@example.com,Member,Member,Deactivated,2024-04-08,2025-12-01,1204,Yes,Deactivated billable
+U014,sam,Sam Ortiz,sam@example.com,Member,Member,Deleted,2024-05-06,2025-11-03,733,Yes,Deleted billable
+U015,ruth,Ruth Adeyemi,ruth@example.com,Member,Admin,Deactivated,2024-06-03,2026-01-19,991,No,Deactivated admin
+U016,pat,Pat Morgan,pat@partner.example.org,Multi-Channel Guest,Guest,Active,2025-01-06,2026-04-01,47,Yes,Inactive external guest
+U017,jo,Jo Ellis,jo@agency.example.net,Single-Channel Guest,Guest,Active,2024-10-07,2026-12-18,88,Yes,Billable single guest
+U018,dee,Dee Raman,dee@vendor.example.net,Guest,Guest,Active,2025-11-03,2026-12-17,35,No,External guest
+U019,alex.one,Alex Morgan,alex.morgan@example.com,Member,Member,Active,2024-07-08,2026-12-16,764,Yes,Duplicate name
+U020,alex.two,Alex Morgan,alex.m@example.com,Member,Member,Active,2024-08-05,2026-12-15,521,Yes,Duplicate name
+U021,ana.work,Ana Ruiz Work,ana@example.com,Member,Member,Active,2025-02-03,2026-12-14,96,Yes,Duplicate email
+U001,ana.clone,Ana Clone,ana.clone@example.com,Member,Member,Active,2025-03-03,2026-12-13,41,Yes,Duplicate user id
+U023,deploybot,Deploy Bot,deploybot@example.com,Bot,Admin,Active,2024-09-02,2026-12-26,9021,No,Bot admin
+U024,reportapp,Report App,reports@example.com,App,Member,Active,2024-10-14,2026-12-25,3012,No,App
+U025,noemail,Noah Email,,Member,Member,Active,2025-04-07,2026-12-12,210,Yes,Missing email
+U026,bademail,Bea Mail,bea-at-example,Member,Member,Active,2025-05-05,2026-12-11,187,Yes,Invalid email
+U027,gmail.gus,Gus Hart,gus.hart@gmail.com,Member,Member,Active,2025-06-02,2026-12-10,264,Yes,Personal email
+U028,future.fay,Fay Future,fay@example.com,Member,Member,Active,2027-02-01,2026-12-09,12,Yes,Future join
+U029,early.eli,Eli Early,eli@example.com,Member,Member,Active,2026-06-01,2026-05-01,58,Yes,Active before join
+U030,quiet.quinn,Quinn Quiet,quinn@example.com,Member,Member,Active,2026-08-03,2026-12-08,0,Yes,Never posted
+U031,,Wren NoDisplay,wren@example.com,Member,Member,Active,2025-07-07,2026-12-07,143,Yes,Missing display name
+U032,noname,,noname@example.com,Member,Member,Active,2025-08-04,2026-12-06,129,Yes,Missing real name
+U033,odd.otto,Otto Odd,otto@example.com,Superuser,Member,Active,2025-09-01,2026-12-05,77,Yes,Unknown type
+U034,state.sue,Sue State,sue@example.com,Member,Member,On Leave,2025-10-06,2026-12-04,66,Yes,Unknown status
+U035,guest.gail,Gail Guest,gail@example.com,Guest,Admin,Active,2025-11-10,2026-12-03,54,No,Guest admin
+U036,baddate,Dan Date,dan@example.com,Member,Member,Active,next Monday,2026-12-02,43,Yes,Invalid join date
+U037,many.msg,Mia Messages,mia@example.com,Member,Member,Active,2025-12-01,2026-12-01,lots,Yes,Invalid messages
+U038, spacey,Sue Space,sue.space@example.com,Member,Member,Active,2026-01-05,2026-11-30,39,Yes,Whitespace id only
+U010,ben,Ben Carter,ben@example.com,member,Member,active,2024-01-15,2026-12-19,388,Yes,Case variants
+,,,,,,,,,,,
+Broken Row,only-three-fields,here
