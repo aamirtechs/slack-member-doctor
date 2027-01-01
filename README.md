@@ -109,6 +109,9 @@ their numbers never drift.
 # Audit a member export (exit 1 if any error is found)
 python3 slack_member_doctor.py members.csv
 
+# Read a semicolon-delimited spreadsheet export
+python3 slack_member_doctor.py members.csv --delimiter ';'
+
 # Seat cleanup before renewal: flag inactive seats,
 # price the saving, and write the candidate list
 python3 slack_member_doctor.py members.csv --inactive-days 90 --seat-cost 12.50 --cleanup-out cleanup.csv
@@ -130,6 +133,7 @@ cat members.csv | python3 slack_member_doctor.py -
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `csv_file` | required | Slack member CSV path, or `-` for stdin |
+| `--delimiter CHAR` | `,` | Single input separator for files or stdin. Findings and cleanup CSVs still use commas. |
 | `--inactive-days N` | `90` | A paid member or guest inactive for more than this many days is flagged |
 | `--seat-cost AMOUNT` | off | Monthly cost of one paid seat; enables the estimated saving |
 | `--own-domain DOMAIN` | off | A domain that belongs to your organization; repeat for several |
@@ -296,7 +300,7 @@ Errors:
   twice, so imports mapping by name silently pick
   one.
 * `malformed-row`: more or fewer cells than the
-  header, the sign of an unquoted comma shifting the
+  header, the sign of an unquoted delimiter shifting the
   columns. The row is skipped and reported.
 
 Warnings:
@@ -402,7 +406,7 @@ The health score is 100 minus (100 times errors plus
 python3 -m unittest discover -s tests
 ```
 
-188 tests, standard library only.
+192 tests, standard library only.
 
 ## License
 

@@ -550,13 +550,13 @@ def _field_columns(header):
     return columns, normalized
 
 
-def parse_csv_text(text, as_of, opts=None):
+def parse_csv_text(text, as_of, opts=None, delimiter=","):
     """Parse CSV text and return (records, findings)."""
-    reader = csv.reader(io.StringIO(text))
+    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
     return _parse_reader(reader, "<text>", as_of, opts)
 
 
-def parse_csv(path, as_of, opts=None):
+def parse_csv(path, as_of, opts=None, delimiter=","):
     """Parse a Slack member CSV export.
 
     Returns (records, findings). Rows with the wrong
@@ -565,7 +565,7 @@ def parse_csv(path, as_of, opts=None):
     "-" reads from stdin.
     """
     if path == "-":
-        reader = csv.reader(sys.stdin)
+        reader = csv.reader(sys.stdin, delimiter=delimiter)
         return _parse_reader(reader, "stdin", as_of, opts)
     try:
         handle = open(path, newline="",
@@ -573,7 +573,7 @@ def parse_csv(path, as_of, opts=None):
     except OSError as exc:
         raise ValueError("cannot read %s: %s" % (path, exc))
     with handle:
-        reader = csv.reader(handle)
+        reader = csv.reader(handle, delimiter=delimiter)
         return _parse_reader(reader, path, as_of, opts)
 
 
@@ -1511,6 +1511,10 @@ def build_parser():
                         help="Slack member CSV to audit, "
                         "or - to read from stdin")
     parser.add_argument(
+        "--delimiter", metavar="CHAR", default=",",
+        help="single input CSV delimiter, for example "
+        "';' for a spreadsheet export (default: comma)")
+    parser.add_argument(
         "--inactive-days", type=int,
         default=DEFAULT_INACTIVE_DAYS,
         help="a paid member or guest inactive for "
@@ -1574,6 +1578,10 @@ def build_parser():
 def main(argv=None):
     """Run the CLI and return the exit code."""
     args = build_parser().parse_args(argv)
+    if len(args.delimiter) != 1:
+        print("error: --delimiter must be a single character",
+              file=sys.stderr)
+        return 2
     for name, value in (
             ("--inactive-days", args.inactive_days),
             ("--max-examples", args.max_examples)):
@@ -1611,8 +1619,8 @@ def main(argv=None):
         "verbose": args.verbose,
     })
     try:
-        records, findings = parse_csv(args.csv_file, as_of,
-                                      opts)
+        records, findings = parse_csv(args.csv_file, as_of, opts,
+                                      delimiter=args.delimiter)
     except ValueError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
