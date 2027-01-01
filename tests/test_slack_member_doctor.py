@@ -1,5 +1,6 @@
 """Tests for slack_member_doctor."""
 
+import csv
 import io
 import json
 import os
@@ -1051,6 +1052,41 @@ class TestSummaryAndRender(unittest.TestCase):
 
 
 class TestCli(unittest.TestCase):
+    def test_cli_semicolon_sample_matches_default(self):
+        sample = os.path.join(EXAMPLES, "sample.csv")
+        text = io.StringIO()
+        with open(sample, newline="", encoding="utf-8-sig") as source:
+            csv.writer(text, delimiter=";", lineterminator="\n").writerows(
+                csv.reader(source))
+        path = write_temp(text.getvalue())
+        self.addCleanup(os.unlink, path)
+        expected = run_cli([sample, "--json"] + EXAMPLE_ARGS)
+        self.assertEqual(expected[0], 1)
+        self.assertEqual(run_cli([path, "--delimiter", ";", "--json"]
+                                 + EXAMPLE_ARGS), expected)
+
+    def test_cli_delimiter_on_stdin_preserves_quoted_fields(self):
+        text = 'Real Name;Email\n"Ruiz, Ana; Support";bad-email\n'
+        with mock.patch.object(sys, "stdin", io.StringIO(text)):
+            code, out, _ = run_cli(["-", "--delimiter", ";", "--format", "csv"])
+        self.assertEqual(code, 1)
+        self.assertIn('"Ruiz, Ana; Support",invalid-email,', out)
+
+    def test_cli_explicit_comma_matches_default(self):
+        for name in ("sample.csv", "clean.csv", "warnings-only.csv"):
+            with self.subTest(name=name):
+                args = [os.path.join(EXAMPLES, name)] + EXAMPLE_ARGS
+                self.assertEqual(run_cli(args + ["--delimiter", ","]),
+                                 run_cli(args))
+
+    def test_cli_bad_delimiter_exit_two(self):
+        for delimiter in ("", ";;"):
+            with self.subTest(delimiter=delimiter):
+                code, out, err = run_cli(["-", "--delimiter", delimiter])
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("--delimiter", err)
+                self.assertIn("single character", err)
+
     def test_cli_clean_exit_zero(self):
         path = os.path.join(EXAMPLES, "clean.csv")
         code, out, _ = run_cli([path] + EXAMPLE_ARGS)
